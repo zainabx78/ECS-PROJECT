@@ -26,11 +26,14 @@ resource "aws_vpc_security_group_ingress_rule" "alb-http-in" {
   ip_protocol       = "tcp"
 }
 
-# Open egress port only to the container port. 
+
+# Only allow the ALB to send traffic out on the container port
 resource "aws_vpc_security_group_egress_rule" "alb-egress" {
   security_group_id = aws_security_group.alb-sg.id
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "3000"
+  ip_protocol       = "tcp"
+  from_port         = 3000
+  to_port           = 3000
 }
 
 
