@@ -36,8 +36,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::843447001879:role/github-terraform-role
-          aws-region: eu-west-1
+          role-to-assume: arn:aws:iam::843447001879:role/github-terraform-role # created in bootstrap folder
+          aws-region: eu-west-1 
 
       # Uses the newest image in ECR, so this works no matter what started the pipeline
       - name: Find latest image tag in ECR
@@ -63,7 +63,8 @@ jobs:
           terraform plan
           terraform apply -auto-approve
 
+      # Checks if the ECS Container is actually running and working
       - name: Post deploy check
         run: |
           aws ecs wait services-stable --cluster razzia-app-ecs-cluster --services razzia-container
-          curl --fail --retry 10 --retry-delay 15 --retry-all-errors https://aws.zainabf.co.uk/health
+          curl --fail --retry 5 --retry-delay 15 --retry-all-errors https://aws.zainabf.co.uk/health

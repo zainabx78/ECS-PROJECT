@@ -9,3 +9,7 @@ output "public-subnet" {
 output "public-subnet-2" {
   value = aws_subnet.public-subnet-2
 }
+
+output "private-subnet" {
+  value = aws_subnet.private-subnet
+}

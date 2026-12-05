@@ -1,5 +1,5 @@
 # Stage 1: build stage
-FROM node:24-slim as Build
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
 
 # work out of /app
 WORKDIR /app
@@ -7,11 +7,10 @@ WORKDIR /app
 # bring in the app code
 COPY app/ .
 
-# pnpm crashes without libatomic on slim
-RUN apt-get update && apt-get install -y libatomic1 && rm -rf /var/lib/apt/lists/*
-
+# pnpm crashes without libatomic
+RUN apk add --no-cache libatomic
 # install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm && npm cache clean --force
 
 # install deps, cache the store so rebuilds are quicker
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
@@ -21,22 +20,21 @@ RUN pnpm build
 
 
 # Stage 2: production stage
-FROM node:24-slim
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
 
 # same working folder
 WORKDIR /app
 
-# grab the built app from the build stage
-COPY --from=build /app /app
-
 # need libatomic again since this stage starts from scratch
-RUN apt-get update && apt-get install -y libatomic1 && rm -rf /var/lib/apt/lists/*
-
+RUN apk add --no-cache libatomic
 # and pnpm for the start command
-RUN npm install -g pnpm
+RUN npm install -g pnpm && npm cache clean --force
 
-# make a non-root user and give it the app files
-RUN groupadd -r app && useradd -r -m -g app app && chown -R app:app /app
+# make a non-root user (before copying, so files arrive already owned by it)
+RUN addgroup -S app && adduser -S -G app app
+
+# grab the built app from the build stage, owned by the app user
+COPY --from=build --chown=app:app /app /app
 
 # don't run as root
 USER app

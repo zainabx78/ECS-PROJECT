@@ -73,6 +73,13 @@ data "aws_ecr_repository" "my-ecr-repo" {
   name = "razzia-app"
 }
 
+
+# Creating cloudwatch log group for logs from ecs to be stored
+resource "aws_cloudwatch_log_group" "cloudwatch-logs-ecs" {
+  name              = "/ecs/razzia-app"
+  retention_in_days = 30
+}
+
 resource "aws_ecs_task_definition" "my-ecs-task-definition" {
   family                   = "razzia-task-definition"
   requires_compatibilities = ["FARGATE"]
@@ -99,6 +106,15 @@ resource "aws_ecs_task_definition" "my-ecs-task-definition" {
           valueFrom = aws_secretsmanager_secret.app-password.arn
         }
       ]
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.cloudwatch-logs-ecs.name
+          awslogs-region        = "eu-west-1"
+          awslogs-stream-prefix = "my-app"
+        }
+      }
     },
 
   ])
@@ -142,9 +158,8 @@ resource "aws_ecs_service" "razzia-ecs-service" {
   launch_type     = "FARGATE"
 
   network_configuration {
-    subnets          = [var.public-subnet.id, var.public-subnet-2.id]
+    subnets          = var.private-subnet.id
     security_groups  = [aws_security_group.ecs-tasks-sg.id]
-    assign_public_ip = true
   }
 
 
