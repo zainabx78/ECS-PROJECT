@@ -60,6 +60,7 @@ The app running on the custom domain over HTTPS, with the password-protected man
   <img src="Images/passwordapp.png" alt="Password page" width="49%">
 </p>
 
+![alt text](Images/quiz.png)
 ## Deploying it yourself
 
 1. **Set up DNS.** Create a Route 53 hosted zone for the subdomain and add its NS records in Cloudflare.
@@ -361,7 +362,7 @@ Then it assumes the role created by the bootstrap:
 
 **Pipeline runs:**
 
-| <p align="center">
+ <p align="center">
   <img src="Images/1.png" alt="Pipeline" width="49%">
   <img src="Images/2.png" alt="Pipeline" width="49%">
 </p>
@@ -370,6 +371,12 @@ Then it assumes the role created by the bootstrap:
   <img src="Images/3.png" alt="Pipeline" width="49%">
   <img src="Images/4.png" alt="Pipeline" width="49%">
 </p>
+
+<p align="center">
+  <img src="Images/applypipeline.png" alt="Pipeline" width="49%">
+  <img src="Images/apppipeline.png" alt="Pipeline" width="49%">
+</p>
+
 
 ## Troubleshooting
 
@@ -403,4 +410,34 @@ Then it assumes the role created by the bootstrap:
   ```yml
   env:
     TF_VAR_image_tag: ${{ github.sha }}
+  ```
+
+**5. ECS subnets given as a single value instead of a list**
+
+- **Error:** `Inappropriate value for attribute "subnets": set of string required, but have string.`
+- **Cause:** the ECS service's `subnets` setting always expects a list, even with only one subnet. I passed a single subnet ID.
+- **Fix:** wrapped the value in square brackets to make it a list of one:
+  ```hcl
+  subnets = [var.private-subnet.id]
+  ```
+
+**6. Load balancer egress rule rejected**
+
+- **Error:** `InvalidParameterValue: Invalid value '3000' for IP protocol. Unknown protocol.`
+- **Cause:** I put the port number in `ip_protocol`, which expects the type of traffic, not a port.
+- **Fix:** set the protocol to `tcp` and put the port in `from_port` and `to_port`, so the load balancer can only send traffic out on the container port:
+  ```hcl
+  ip_protocol = "tcp"
+  from_port   = 3000
+  to_port     = 3000
+  ```
+
+**7. Container crashing on startup in ECS**
+
+- **Error:** `EACCES: permission denied, mkdir '/app/config'`, then the task stopped with exit code 1.
+- **Cause:** the app creates a `config` folder when it starts. The container runs as a non-root user, but `WORKDIR /app` creates the `/app` folder as root, so the app user can't create new folders inside it.
+- **Why it worked before:** running the app locally had already created a `config` folder in my `app` folder, and building the image on my computer copied it in. The pipeline builds from GitHub, where that folder isn't committed, so the app had to create it and couldn't.
+- **Fix:** created the folder in the dockerfile and gave the app user ownership, before switching users:
+  ```dockerfile
+  RUN mkdir -p /app/config && chown app:app /app/config
   ```
