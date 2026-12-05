@@ -158,7 +158,7 @@ resource "aws_ecs_service" "razzia-ecs-service" {
   launch_type     = "FARGATE"
 
   network_configuration {
-    subnets          = var.private-subnet.id
+    subnets          = [var.private-subnet.id]
     security_groups  = [aws_security_group.ecs-tasks-sg.id]
   }
 
