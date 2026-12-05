@@ -36,6 +36,9 @@ RUN addgroup -S app && adduser -S -G app app
 # grab the built app from the build stage, owned by the app user
 COPY --from=build --chown=app:app /app /app
 
+# the app creates a config folder when it starts, so make it in advance and let the app user write to it
+RUN mkdir -p /app/config && chown app:app /app/config
+
 # don't run as root
 USER app
 
